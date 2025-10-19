@@ -40,8 +40,8 @@ private:
 
     std::vector<InputNode> inputs;
     std::vector<OutputNode> outputs;
-    std::vector<Wire> wires;
-    Wire* activeWire = nullptr;
+    std::vector<Wire*> wires;
+    Wire * activeWire = nullptr;
 };
 
 #endif

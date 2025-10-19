@@ -57,7 +57,7 @@ bool Game::init(const char *title)
     inputs.push_back(InputNode(200, 100));
 
     outputs.push_back(OutputNode(500, 500));
-
+    activeWire = new Wire();
     isRunning = true;
     return true;
 }
@@ -97,11 +97,14 @@ void Game::handleEvent()
             float mx_world = renderer.cameraOffset.x + mx / renderer.zoom;
             float my_world = renderer.cameraOffset.y + my / renderer.zoom;
 
+            bool clickedPort = false;
+
             if (e.button.button == SDL_BUTTON_MIDDLE)
             {
                 renderer.isPanning = true;
                 renderer.lastMousePos = glm::vec2(e.button.x, e.button.y);
             }
+
             else if (e.button.button == SDL_BUTTON_LEFT)
             {
                 for (auto &inp : inputs)
@@ -113,10 +116,12 @@ void Game::handleEvent()
                     }
                     if (inp.startWire(mx_world, my_world))
                     {
+                        clickedPort = true;
                         if (!isDrawing)
                         {
                             std::cout << "Wiring start" << std::endl;
-                            start = inp.outputPort.position;
+                            activeWire = new Wire();
+                            activeWire->startPort = &inp.outputPort;
                             isDrawing = true;
                         }
                         if (isDrawing)
@@ -132,13 +137,13 @@ void Game::handleEvent()
 
                     if (outs.startWire(mx_world, my_world))
                     {
+                        clickedPort = true;
                         if (isDrawing)
                         {
                             std::cout << "Wiring end" << std::endl;
-                            Wire w;
-                            w.startPos = start;
-                            w.endPos = outs.outputPort.position;
-                            wires.push_back(w);
+                            activeWire->endPort = &outs.outputPort;
+                            wires.push_back(activeWire);
+                            activeWire = nullptr;
                             isDrawing = false;
                         }
                         if (!isDrawing)
@@ -147,6 +152,19 @@ void Game::handleEvent()
                         }
                     }
                 }
+
+                if (!clickedPort && isDrawing)
+                {
+                    activeWire->points.push_back(glm::vec2(mx_world, my_world));
+                    std::cout << "Added joint: (" << mx_world << ", " << my_world << ")\n";
+                }
+            }
+            else if (e.button.button == SDL_BUTTON_RIGHT && isDrawing)
+            {
+                std::cout << "Wire cancelled" << std::endl;
+                delete activeWire;
+                activeWire = nullptr;
+                isDrawing = false;
             }
         }
         else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP)
@@ -204,11 +222,23 @@ void Game::render()
     glClear(GL_COLOR_BUFFER_BIT);
     if (isDrawing)
     {
-        renderer.DrawLine(start.x, start.y, mx_world, my_world, 6, glm::vec4(1.0f,1.0f,1.0f,1.0f));
+        glm::vec2 mousePos = glm::vec2(
+            renderer.cameraOffset.x + mx / renderer.zoom,
+            renderer.cameraOffset.y + my / renderer.zoom);
+
+        glm::vec2 prev = activeWire->startPort->position;
+
+        for (auto &p : activeWire->points)
+        {
+            renderer.DrawLine(prev.x, prev.y, p.x, p.y, 4, glm::vec4(1, 1, 1, 1));
+            prev = p;
+        }
+
+        renderer.DrawLine(prev.x, prev.y, mousePos.x, mousePos.y, 4, glm::vec4(1, 1, 1, 1));
     }
     for (auto &wire : wires)
     {
-        wire.Draw(renderer);
+        wire->Draw(renderer);
     }
     for (auto &inp : inputs)
     {
